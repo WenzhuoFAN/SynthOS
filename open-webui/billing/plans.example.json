@@ -1,0 +1,136 @@
+{
+  "subscription": [
+    {
+      "id": "mini",
+      "name": "Mini",
+      "price": 39,
+      "period": "/ 月",
+      "description": "快速读懂外文文献，提炼关键结论，把难句译成清晰的中文。",
+      "benefits": [
+        "支持 OpenAI 模型"
+      ]
+    },
+    {
+      "id": "plus",
+      "name": "Plus",
+      "price": 79,
+      "period": "/ 月",
+      "description": "用 Astra 调试分析脚本、梳理实验结果，把研究发现写成论文初稿。",
+      "benefits": [
+        "支持 OpenAI 模型"
+      ],
+      "badge": "推荐",
+      "highlighted": true
+    },
+    {
+      "id": "pro",
+      "name": "Pro",
+      "price": 129,
+      "period": "/ 月",
+      "description": "用两款 Astra 对比解题思路，推敲实验方案，排查代码疑点。",
+      "benefits": [
+        "支持 OpenAI 模型"
+      ]
+    },
+    {
+      "id": "ultra",
+      "name": "Ultra",
+      "price": 1419,
+      "period": "/ 年",
+      "description": "按课题进度灵活分配每周额度，截稿前也能集中打磨全文。",
+      "benefits": [
+        "支持 OpenAI 和 Anthropic 模型"
+      ],
+      "badge": "年付优惠",
+      "note": "年费专属，可使用 Claude。享 12 个服务月（360 天），比 Pro 连付 12 个月立省 ¥129"
+    }
+  ],
+  "usage": {
+    "id": "usage",
+    "name": "按量充值",
+    "price": "自选充值金额",
+    "period": "",
+    "description": "无需包月，用多少扣多少，余额可跨月使用。充值按审核时美元兑人民币汇率的 1.4 倍折算。Claude 仅限 Ultra 年费会员使用。",
+    "benefits": [
+      "日常写作可选 GPT-6.2 Sol，遇到复杂问题可切换到 GPT-6.3 Astra。",
+      "订阅额度用完或到期后，网页对话会自动从可用余额扣费，方便接着聊。"
+    ]
+  },
+  "signup": {
+    "trialCredit": "新用户审核通过即送 10 元免费试用额度，仅支持 gpt-6.2-sol 低推理档位。充值或开通套餐后，可使用对应分组开放的模型和推理档位。Claude 仅限 Ultra 年费会员使用。"
+  },
+  "payment": {
+    "email": "",
+    "qq": "",
+    "wechat": "",
+    "instructions": "请联系管理员微信 {wechat} 确认付款方式。管理员核实到账后开通。"
+  },
+  "refundPolicy": "如遇上游平台政策调整导致服务中断，未使用的剩余月份支持按比例退款，或转为站内余额抵扣。",
+  "billingNotes": [],
+  "modelPrices": [
+    {
+      "models": "gpt-6.3-astra / gpt-6.2-astra / gpt-6-astra / gpt-6",
+      "input": 80,
+      "output": 400,
+      "cacheRead": 4,
+      "cacheWrite": 100
+    },
+    {
+      "models": "gpt-6.2-sol / gpt-6.1-sol",
+      "input": 2,
+      "output": 10,
+      "cacheRead": 0.1,
+      "cacheWrite": 2.5
+    },
+    {
+      "models": "gpt-6-sol",
+      "input": 2,
+      "output": 10,
+      "cacheRead": 0.2,
+      "cacheWrite": 2.5
+    },
+    {
+      "models": "gpt-6.1-terra",
+      "input": 1,
+      "output": 5,
+      "cacheRead": 0.05,
+      "cacheWrite": 1.25
+    },
+    {
+      "models": "gpt-6-luna",
+      "input": 0.1,
+      "output": 0.5,
+      "cacheRead": 0.01,
+      "cacheWrite": 0.125
+    }
+  ],
+  "pricingNote": "Mini 每日 $2、每周 $10，Plus 每日 $5、每周 $25，Pro 每日 $8、每周 $40。Ultra 每周 $40，可灵活安排每日用量。\n按量到账金额（美元）= 实付人民币 ÷（审核汇率 × 1.4），四舍五入到美分后至少为 $0.01 才能入账。\n下表为标准文本单价（美元 / 百万 Token）。联网搜索和自动生成标题也可能消耗额度，长上下文和特殊服务档位可能另计。",
+  "modelAccessNote": "表中已含 Astra 的 10 倍定价，充值的 1.4 倍仅在入账时折算。可选模型以账号的模型菜单为准。gpt-6 与 gpt-6-astra 均按量计费，订阅不含这两款模型。",
+  "agentSetup": {
+    "baseUrl": "https://synthos.example.invalid/v1",
+    "defaultModel": "gpt-6.2-sol",
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
+      "gpt-6-luna"
+    ],
+    "keyHint": "开发者 API Key（sk- 开头）由管理员在开通开发者 API 后发放，请联系管理员获取。",
+    "agents": [
+      {
+        "id": "codex",
+        "name": "Codex CLI + VS Code 扩展",
+        "description": "首批完整支持：命令行与 VS Code 扩展共用 ~/.codex/config.toml。",
+        "featured": true,
+        "status": "available"
+      }
+    ],
+    "downloads": {
+      "windows": "",
+      "macos": "/billing/agent-setup/SynthosAgentSetup-macos.zip",
+      "source": "/billing/agent-setup/synthos-agent-setup-source.zip"
+    }
+  },
+  "desktopClient": {}
+}

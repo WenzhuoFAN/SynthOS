@@ -1,0 +1,15 @@
+*
+!Dockerfile
+!requirements.txt
+!app.py
+!trial_access.py
+!usage_display.py
+!claude_access.py
+!billing_notice.py
+!onboarding.py
+!pricing.py
+!profit.py
+!profit_costs.py
+!cash_ledger.py
+!desktop_auth.py
+!desktop_responses.py

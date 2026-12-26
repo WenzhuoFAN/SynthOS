@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>SynthOS</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="studio.css">
+  <script src="shell.js" defer></script>
+  <script src="menus.js" defer></script>
+  <script src="tabs.js" defer></script>
+  <script src="terminal.js" defer></script>
+  <script src="review.js" defer></script>
+  <link rel="stylesheet" href="preferences.css">
+  <link rel="stylesheet" href="research.css">
+  <script src="locale.js" defer></script>
+  <script src="preferences.js" defer></script>
+  <script src="library.js" defer></script>
+  <script src="research.js" defer></script>
+  <script src="history.js" defer></script>
+  <link rel="stylesheet" href="web-history.css">
+  <script src="web-history.js" defer></script>
+  <script src="billing.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="live-status" class="sr-only" role="status" aria-live="polite"></div>
+
+  <main id="login-screen" class="login-screen">
+    <div class="login-content">
+      <div class="login-brand">
+        <img src="logo.svg" alt="" class="brand-mark login-logo" aria-hidden="true">
+        <h1 class="login-brand-name">SynthOS</h1>
+      </div>
+      <div class="login-actions">
+        <button type="button" class="button primary login-button" id="login-button">登录</button>
+        <p class="login-wait-hint sync-note">登录后自动同步网页和桌面对话，本机项目文件不会随对话上传。</p>
+        <div id="login-wait" class="login-wait" hidden>
+          <div class="login-wait-row">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>请在浏览器中完成授权…</span>
+            <button type="button" class="button subtle small" id="copy-login-url" hidden>复制链接</button>
+            <button type="button" class="button subtle small" id="cancel-login">取消</button>
+          </div>
+          <p class="login-wait-hint">浏览器没有打开或未跳回？可点「复制链接」手动粘贴到浏览器，或检查安全软件是否拦截了本机回调。</p>
+        </div>
+        <div class="login-error" id="login-error" role="alert" hidden>
+          <p id="login-error-message"></p>
+          <button type="button" class="button secondary small" id="login-error-action"></button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="workbench" class="workbench" hidden>
+    <aside class="sidebar" aria-label="工作区导航">
+      <div class="sidebar-top">
+        <div class="brand sidebar-brand"><img src="logo.svg" alt="" class="brand-mark"><span>SynthOS</span></div>
+
+        <button type="button" class="nav-item new-thread" id="new-thread">
+          <span class="nav-item-main">
+            <span data-icon="plus"></span>
+            <span>新对话</span>
+          </span>
+          <span class="shortcut-hint" id="new-thread-shortcut" aria-hidden="true">⌘N</span>
+        </button>
+
+        <button class="nav-item" id="new-text-chat" type="button" title="新建纯对话，不使用工具或工作区">
+          <span class="nav-item-main"><span data-icon="chat"></span>纯对话</span>
+        </button>
+        <button class="nav-item" id="automations" type="button"><span class="nav-item-main"><span data-icon="clock"></span>自动化</span><span id="automation-count" class="count" hidden></span></button>
+        <button class="nav-item" id="skills" type="button"><span class="nav-item-main"><span data-icon="blocks"></span>技能</span></button>
+        <button class="nav-item" id="research" type="button"><span class="nav-item-main"><span data-icon="book"></span>文献助手</span><span class="spinner" id="research-running" hidden></span></button>
+        <button class="nav-item" id="legacy-open" type="button" aria-haspopup="dialog" hidden>
+          <span class="nav-item-main"><span data-icon="archive"></span>导入旧版对话</span><span class="count" id="legacy-count"></span>
+        </button>
+        <section id="web-section" aria-label="聊天记录" hidden>
+          <div class="projects-title">
+            <button type="button" class="projects-header" id="web" title="查看全部聊天记录">聊天记录<span>查看全部</span></button>
+            <button type="button" class="tool" id="web-refresh" data-icon="refresh" title="刷新聊天记录" aria-label="刷新聊天记录"></button>
+          </div>
+          <div id="web-recent"></div>
+          <div id="web-side-status" role="status"></div>
+          <div id="web-pending" role="status"></div>
+        </section>
+        <section class="projects-section" aria-label="项目列表">
+          <div class="projects-title"><button type="button" class="projects-header" id="projects-toggle" aria-expanded="true" aria-controls="projects-list">
+            <span class="projects-chevron" aria-hidden="true">▾</span>
+            <span>项目</span>
+          </button>
+            <button id="project-add" class="tool" title="添加本地项目" aria-label="添加本地项目" data-icon="folderAdd"></button>
+          </div>
+          <div class="projects-list" id="projects-list" role="list"></div>
+        </section>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="account-anchor">
+          <div class="popover-menu account-menu" id="account-menu" role="menu" aria-label="账号与设置菜单" hidden>
+            <div class="account-menu-card">
+              <span class="account-avatar menu-avatar" id="menu-account-avatar" aria-hidden="true">S</span>
+              <div class="account-menu-meta">
+                <div class="account-menu-email" id="menu-account-email">—</div>
+                <div class="account-menu-plan" id="menu-account-plan">—</div>
+              </div>
+            </div>
+
+            <div class="menu-divider" role="separator"></div>
+
+            <button type="button" class="popover-item" id="menu-upgrade" role="menuitem">
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 2.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6L8 10.7 4.8 12.4l.6-3.6L2.8 6.3l3.6-.5L8 2.5z"/>
+              </svg>
+              <span class="popover-item-label">升级套餐 / 充值</span>
+            </button>
+            <button type="button" class="popover-item" id="menu-billing" role="menuitem">
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="3.5" width="12" height="9" rx="1.8"/>
+                <path d="M2 6.5h12"/>
+              </svg>
+              <span class="popover-item-label">余额与用量</span>
+            </button>
+            <button type="button" class="popover-item" id="menu-import" role="menuitem">
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 2.5v7.5"/>
+                <path d="M5 7l3 3 3-3"/>
+                <path d="M3 11.5v1a1 1 0 001 1h8a1 1 0 001-1v-1"/>
+              </svg>
+              <span class="popover-item-label">从 ChatGPT 迁移聊天记录</span>
+            </button>
+
+            <div class="menu-divider" role="separator"></div>
+
+            <button type="button" class="popover-item" id="menu-personalization" role="menuitem">
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4.5h10M3 8h10M3 11.5h10"/>
+                <circle cx="6" cy="4.5" r="1.4" fill="currentColor"/>
+                <circle cx="10.5" cy="8" r="1.4" fill="currentColor"/>
+                <circle cx="7" cy="11.5" r="1.4" fill="currentColor"/>
+              </svg>
+              <span class="popover-item-label">个性化设置</span>
+            </button>
+
+            <div class="submenu-wrap" id="menu-more-wrap">
+              <button type="button" class="popover-item" id="menu-more-trigger" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="account-submenu">
+                <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="4" cy="8" r="1" fill="currentColor"/>
+                  <circle cx="8" cy="8" r="1" fill="currentColor"/>
+                  <circle cx="12" cy="8" r="1" fill="currentColor"/>
+                </svg>
+                <span class="popover-item-label">更多选项</span>
+                <span class="popover-item-end" aria-hidden="true">›</span>
+              </button>
+              <div class="popover-menu account-submenu" id="account-submenu" role="menu" aria-label="更多选项" hidden>
+                <button type="button" class="popover-item" id="submenu-open-default-root" role="menuitem">
+                  <span class="popover-item-label">打开默认工作区文件夹</span>
+                </button>
+                <button type="button" class="popover-item" id="submenu-open-website" role="menuitem">
+                  <span class="popover-item-label">访问 SynthOS 网页版</span>
+                </button>
+                <button type="button" class="popover-item" id="submenu-show-version" role="menuitem">
+                  <span class="popover-item-label">查看当前版本</span>
+                </button>
+              </div>
+            </div>
+
+            <button type="button" class="popover-item popover-item-update" id="menu-update" role="menuitem" hidden>
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 2.5v8.2"/>
+                <path d="M4.8 7.6L8 10.8l3.2-3.2"/>
+                <path d="M3.2 13.2h9.6"/>
+              </svg>
+              <span class="popover-item-label" id="menu-update-label">更新至新版本</span>
+              <span class="menu-update-dot" aria-hidden="true"></span>
+            </button>
+
+            <button type="button" class="popover-item" id="menu-settings" role="menuitem">
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8" cy="8" r="2.2"/>
+                <path d="M8 2.2v1.3M8 12.5v1.3M2.2 8h1.3M12.5 8h1.3M3.9 3.9l.9.9M11.2 11.2l.9.9M12.1 3.9l-.9.9M4.8 11.2l-.9.9"/>
+              </svg>
+              <span class="popover-item-label">设置</span>
+              <span class="popover-item-shortcut" id="menu-settings-shortcut" aria-hidden="true">⌘,</span>
+            </button>
+
+            <div class="menu-divider" role="separator"></div>
+
+            <button type="button" class="popover-item is-danger" id="menu-logout" role="menuitem">
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6.2 2.8H4a1.2 1.2 0 00-1.2 1.2v8A1.2 1.2 0 004 13.2h2.2"/>
+                <path d="M9.8 5.2L13 8l-3.2 2.8"/>
+                <path d="M12.8 8H6.2"/>
+              </svg>
+              <span class="popover-item-label">登出</span>
+            </button>
+          </div>
+
+          <button type="button" class="account-trigger" id="account-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+            <span class="account-avatar-wrap">
+              <span class="account-avatar" id="account-avatar" aria-hidden="true">S</span>
+              <span class="avatar-update-dot" id="avatar-update-dot" aria-hidden="true" hidden></span>
+              <span class="connection" id="connection" data-state="unknown" role="img" aria-label="连接状态未知" title="连接状态未知">
+                <span class="connection-dot"></span>
+              </span>
+            </span>
+            <span class="account-meta">
+              <span id="account-email" class="account-email">—</span>
+              <span id="account-plan-line" class="account-plan-line">—</span>
+            </span>
+            <span class="account-trigger-caret" aria-hidden="true">⋮</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="work-main" id="work-main" aria-label="对话">
+      <header class="main-header">
+        <button class="tool" id="sidebar-toggle" title="切换侧边栏" aria-label="切换侧边栏" data-icon="sidebar"></button>
+        <div class="thread-heading">
+          <strong id="thread-title">新对话</strong>
+          <span class="text-chat-label"><span data-icon="chat"></span>纯对话</span>
+          <div class="workspace-switcher">
+          <button type="button" class="header-workspace header-workspace-btn" id="header-workspace" aria-haspopup="menu" aria-expanded="false">
+            <span data-icon="folder"></span>
+            <span id="header-workspace-label">默认工作区</span>
+            <span class="switcher-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="workspace-menu" id="workspace-menu" role="menu" hidden>
+            <div class="workspace-menu-path" id="workspace-menu-path">默认工作区</div>
+            <button type="button" class="workspace-menu-item" id="menu-pick-workspace" role="menuitem">选择本地文件夹...</button>
+            <button type="button" class="workspace-menu-item" id="menu-reset-workspace" role="menuitem" hidden>切回默认工作区</button>
+            <button type="button" class="workspace-menu-item" id="menu-open-workspace" role="menuitem">在访达中显示 ↗</button>
+          </div>
+        </div>
+          <span class="branch" id="branch" hidden><span data-icon="branch"></span><span id="branch-name"></span></span>
+        </div>
+        <div class="head-tools">
+          <button class="tool" id="mode-button" title="执行模式" aria-haspopup="menu"><span data-icon="monitor"></span><span id="mode-label">本地</span><span data-icon="down"></span></button>
+          <div class="split-button">
+            <button class="tool" id="open-default" title="打开项目"><span data-icon="open"></span><span id="open-label">打开</span></button>
+            <button class="tool" id="open-menu" title="选择打开方式" aria-label="选择打开方式" aria-haspopup="menu" data-icon="down"></button>
+          </div>
+          <button class="tool" id="terminal-toggle" aria-label="切换终端" aria-expanded="false" data-icon="terminal"></button>
+          <button class="tool" id="review-toggle" title="切换审查面板" aria-label="切换审查面板" aria-expanded="false" data-icon="review"></button>
+        </div>
+      </header>
+
+      <nav class="thread-tabs" id="thread-tabs" aria-label="打开的对话" hidden></nav>
+      <div id="drop-overlay" class="drop-overlay" hidden aria-hidden="true">
+        <div class="drop-overlay-card">
+          <strong>松开即可添加文件到当前工作区</strong>
+          <span>文件将自动拷贝到会话工作区，原位置的文件不会被修改</span>
+        </div>
+      </div>
+
+      <div id="timeline-scroll" class="timeline-scroll">
+        <div id="empty-state" class="empty-state">
+          <h1 id="empty-heading">今天想完成什么？</h1>
+          <span class="text-chat-label">只发送对话文字，不调用工具或读取文件</span>
+          <button class="empty-project" id="empty-project"><span data-icon="folder"></span><span id="empty-project-name">默认工作区</span><span data-icon="down"></span></button>
+        </div>
+        <div id="timeline" class="timeline" role="log" aria-label="任务记录"></div>
+      </div>
+
+      <div class="composer-area">
+        <div class="composer-inner">
+          <div id="history-readonly" hidden>旧版对话仅供查看。重新添加原项目文件夹后可以继续。</div>
+          <div id="completion-menu" class="float-menu completions" role="listbox" aria-label="快捷操作" hidden></div>
+          <form id="composer" class="composer">
+            <div id="attachment-list" class="attachment-list" hidden aria-label="待发送文件"></div>
+            <label class="sr-only" for="prompt">任务内容</label>
+            <textarea id="prompt" rows="2" placeholder="描述任务，输入 @ 引用文件，或用 / 选择指令" spellcheck="false"></textarea>
+            <button type="button" id="research-suggestion" hidden><span data-icon="book"></span><span id="research-suggestion-text"></span><span data-icon="right"></span></button>
+            <div class="composer-toolbar">
+              <div class="composer-left">
+                <button type="button" id="attach-files" class="composer-chip" title="添加文件到当前工作区（支持直接拖入）">
+                  <span data-icon="plus"></span>
+                </button>
+                <button type="button" id="environment" class="composer-chip" title="执行环境" aria-haspopup="menu"><span data-icon="monitor"></span><span id="environment-label">本地目录</span><span data-icon="down"></span></button>
+                <div class="permission-anchor">
+                  <div class="popover-menu permission-menu" id="permission-menu" role="menu" aria-labelledby="permission-menu-header" hidden>
+                    <div class="permission-menu-header" id="permission-menu-header">应如何批准 SynthOS 操作？</div>
+                    <button type="button" class="popover-item permission-option" role="menuitemradio" data-permission-mode="ask" aria-checked="true">
+                      <span class="permission-option-body">
+                        <span class="permission-option-title">每次改文件均审批</span>
+                        <span class="permission-option-desc">每次补丁与非只读命令都需要确认</span>
+                      </span>
+                      <svg class="permission-option-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3.5 8.5l3 3 6-6.5"/>
+                      </svg>
+                    </button>
+                    <button type="button" class="popover-item permission-option" role="menuitemradio" data-permission-mode="auto" aria-checked="false">
+                      <span class="permission-option-body">
+                        <span class="permission-option-title">仅高危审批（默认）</span>
+                        <span class="permission-option-desc">自动允许普通操作，仅对检测到的风险操作请求批准</span>
+                      </span>
+                      <svg class="permission-option-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3.5 8.5l3 3 6-6.5"/>
+                      </svg>
+                    </button>
+                    <button type="button" class="popover-item permission-option is-warning" role="menuitemradio" data-permission-mode="full" aria-checked="false">
+                      <span class="permission-option-body">
+                        <span class="permission-option-title">全自动放行</span>
+                        <span class="permission-option-desc">不经询问即可联网、打开本机程序并修改电脑上的任何文件（无法用快照撤销工作区外的改动）</span>
+                      </span>
+                      <svg class="permission-option-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3.5 8.5l3 3 6-6.5"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <button type="button" id="permission-btn" class="composer-chip permission-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="permission-menu" title="切换权限模式">
+                    <svg class="permission-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 2.2L3.2 4.2v3.6c0 3 2 5.2 4.8 6 2.8-.8 4.8-3 4.8-6V4.2L8 2.2z"/>
+                    </svg>
+                    <span id="permission-label">请求批准</span>
+                    <span class="permission-caret" aria-hidden="true">▾</span>
+                  </button>
+                </div>
+                <div class="model-control">
+                  <label class="sr-only" for="model-select">模型</label>
+                  <select id="model-select" aria-label="选择模型"></select>
+                  <select id="effort" aria-label="推理档位" title="推理档位">
+                    <option value="low">轻度</option><option value="medium">标准</option>
+                    <option value="high">深度</option><option value="xhigh">Ultra</option>
+                  </select>
+                </div>
+              </div>
+              <div class="composer-right">
+                <button type="submit" id="send-button" class="icon-submit send-button" aria-label="发送任务" title="发送 (Enter)">
+                  <span data-icon="send"></span>
+                </button>
+                <button type="button" id="stop-button" class="icon-submit stop-button" hidden aria-label="停止任务" title="停止任务">
+                  <span class="stop-square" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+          </form>
+          <div class="composer-info">
+            <button type="button" id="composer-workspace-btn" class="composer-chip workspace-chip" title="切换工作文件夹">
+              <span data-icon="folder"></span><span id="composer-workspace-label">默认工作区</span>
+            </button>
+            <span class="keys">↵ 发送　⇧ ↵ 换行</span>
+          </div>
+          <div class="suggestions">
+            <button type="button" class="template-card" data-template="papers"><span data-icon="book"></span>整理论文</button>
+            <button type="button" class="template-card" data-template="tables"><span data-icon="table"></span>汇总表格</button>
+            <button type="button" class="template-card" data-template="rewrite"><span data-icon="pencil"></span>改写文档</button>
+            <button type="button" class="template-card" data-template="files"><span data-icon="folder"></span>整理文件夹</button>
+          </div>
+        </div>
+      </div>
+      <section class="terminal-drawer" id="terminal-drawer" aria-label="终端" hidden>
+        <div class="terminal-head"><strong>终端</strong><span id="terminal-path"></span>
+          <button type="button" class="tool" title="清空终端" aria-label="清空终端" id="terminal-clear" data-icon="trash"></button>
+          <button type="button" class="tool" title="收起终端" aria-label="收起终端" id="terminal-close" data-icon="close"></button>
+        </div>
+        <pre id="terminal-log" tabindex="0" role="log"></pre>
+        <form id="terminal-form">
+          <span data-icon="terminal"></span>
+          <input type="text" id="terminal-command" autocomplete="off" spellcheck="false" aria-label="本机命令" placeholder="执行本机命令，每次从当前工作目录启动">
+          <button type="submit" class="button small secondary" id="terminal-run">执行</button>
+          <button type="button" class="button small danger" id="terminal-stop" hidden>停止</button>
+        </form>
+      </section>
+    </section>
+    <aside id="review-panel" class="review-panel" aria-label="审查变更" hidden>
+      <header class="panel-head"><strong id="review-title">审查</strong>
+        <button id="review-refresh" class="tool" title="刷新" aria-label="刷新" data-icon="refresh"></button>
+        <button id="review-close" class="tool" title="关闭审查" aria-label="关闭审查" data-icon="close"></button>
+      </header>
+      <div class="review-scope" id="review-scope">
+        <select id="scope" aria-label="变更范围"><option value="all">全部未提交更改</option><option value="last">上一轮 AI 改动</option><option value="staged">暂存区</option></select>
+        <div id="totals" class="totals"></div>
+      </div>
+      <div id="review-body" class="review-body"></div>
+      <form id="commit-form" class="commit-form" hidden>
+        <div class="commit-input">
+          <input type="text" id="commit-message" placeholder="输入提交说明" maxlength="4000" aria-label="提交说明">
+          <button type="button" class="tool" id="generate-message" data-icon="stars" title="生成提交说明" aria-label="生成提交说明"></button>
+        </div>
+        <button class="button primary small" id="commit" type="submit">提交</button>
+      </form>
+    </aside>
+    <section id="library" class="library" hidden>
+      <header class="library-header">
+        <button class="tool" id="library-close" data-icon="left" aria-label="返回对话" title="返回对话"></button>
+        <span id="library-path"></span>
+        <button class="tool" id="library-refresh" aria-label="刷新" title="刷新" data-icon="refresh"></button>
+      </header>
+      <div class="library-scroll">
+        <section id="web-page" class="library-page" hidden>
+          <div id="web-index">
+            <div class="library-title"><h1>聊天记录</h1></div>
+            <div class="library-filter">
+              <div class="segmented-control" role="group" aria-label="对话状态">
+                <button id="web-active" class="segmented-option" aria-pressed="true">最近</button>
+                <button id="web-archived" class="segmented-option" aria-pressed="false">已归档</button>
+              </div>
+              <input id="web-search" type="search" placeholder="搜索对话标题" maxlength="120" aria-label="搜索对话标题" autocomplete="off">
+            </div>
+            <div id="web-list"></div>
+            <button id="web-more" class="button subtle" hidden>加载更多</button>
+          </div>
+          <div id="web-detail" hidden>
+            <div class="web-detail-tools">
+              <button id="web-back" class="button subtle small"><span data-icon="left"></span>返回列表</button>
+              <button id="web-continue" class="button secondary small" hidden>在网页继续对话<span data-icon="open"></span></button>
+            </div>
+            <h1 id="web-title"></h1>
+            <button class="button subtle small" id="web-earlier" hidden>加载更早的消息</button>
+            <div id="web-messages"></div>
+          </div>
+          <div id="web-status" role="status"></div>
+          <button id="web-retry" class="button secondary small" hidden>重试</button>
+        </section>
+        <section id="research-page" class="library-page" hidden>
+          <div class="library-title">
+            <h1>文献助手</h1>
+            <button type="button" class="button solid" id="research-export" disabled><span data-icon="table"></span>导出 Excel<span id="research-export-count"></span></button>
+          </div>
+          <div class="research-toolbar">
+            <div class="segmented-control" role="group" aria-label="文献来源">
+              <button type="button" id="papers-tab" class="segmented-option" aria-pressed="true" aria-controls="papers-local">本地论文</button>
+              <button type="button" id="scholar-tab" class="segmented-option" aria-pressed="false" aria-controls="papers-online">在线检索</button>
+            </div>
+            <span id="research-selection"></span>
+          </div>
+          <section id="papers-local" aria-labelledby="papers-tab">
+            <div class="research-actions">
+              <button class="button secondary" id="papers-folder"><span data-icon="folder"></span>选择文件夹</button>
+              <button class="button secondary" id="papers-files"><span data-icon="plus"></span>添加 PDF</button>
+              <button class="button subtle" id="papers-workspace">读取当前工作区</button>
+              <button class="button subtle" id="papers-attachments" hidden>读取对话附件</button>
+            </div>
+            <p class="research-note">也可直接拖入 PDF 或文件夹，包含子文件夹。先在本机读取，确认使用 AI 后才发送论文文字。</p>
+            <details class="research-options" id="papers-options" hidden>
+              <summary><span data-icon="stars"></span><strong>用 AI 补充研究信息</strong><span id="papers-field-summary"></span><span data-icon="down"></span></summary>
+              <div class="research-options-body">
+                <div id="papers-fields" role="group" aria-label="提取字段"></div>
+                <div class="research-actions">
+                  <input id="papers-custom" maxlength="240" placeholder="自定义字段，用逗号分隔，最多 5 个" aria-label="自定义字段">
+                  <select id="papers-model" aria-label="模型"></select>
+                  <button id="papers-extract" class="button solid">开始提取</button>
+                </div>
+                <p class="research-note" id="papers-estimate"></p>
+              </div>
+            </details>
+          </section>
+          <section id="papers-online" aria-labelledby="scholar-tab" hidden>
+            <form id="scholar-form">
+              <div class="research-actions">
+                <input id="scholar-query" type="search" placeholder="输入主题、标题或 DOI" aria-label="检索关键词" maxlength="300" required>
+                <button type="submit" id="scholar-search" class="button solid">检索文献</button>
+                <button type="button" id="scholar-browser" class="button secondary">在浏览器检索<span data-icon="open"></span></button>
+              </div>
+              <div class="research-actions scholar-filters">
+                <label><input type="checkbox" value="openalex" checked>OpenAlex</label>
+                <label><input type="checkbox" value="crossref" checked>Crossref</label>
+                <label><input type="checkbox" value="arxiv" checked>arXiv</label>
+                <div class="scholar-period">
+                  <input id="scholar-from" aria-label="起始年份" placeholder="起始年" type="number" min="1000" max="2100">
+                  <span>–</span>
+                  <input id="scholar-to" aria-label="结束年份" placeholder="结束年" type="number" min="1000" max="2100">
+                  <select aria-label="结果数量" id="scholar-limit"><option value="10">10 篇</option><option selected value="20">20 篇</option><option value="50">50 篇</option></select>
+                </div>
+              </div>
+            </form>
+            <p class="research-note">检索只向勾选的来源发送查询条件。在浏览器检索会用 Google Scholar 搜索关键词。</p>
+            <div class="research-handoff">
+              <span data-icon="shield"></span>
+              <div>
+                <strong>遇到机构登录？</strong>
+                <p>请在自己的浏览器里登录并下载全文。无需把密码发给 AI。</p>
+                <details id="scholar-portal">
+                  <summary>打开学校或机构网站</summary>
+                  <form class="research-actions" id="scholar-portal-form" autocomplete="off">
+                    <input id="scholar-address" aria-label="机构首页网址" placeholder="输入机构首页网址，仅支持 HTTPS" maxlength="2048" required spellcheck="false" inputmode="url">
+                    <button type="submit" id="scholar-visit" class="button secondary small">在浏览器打开<span data-icon="open"></span></button>
+                  </form>
+                </details>
+              </div>
+              <button type="button" id="scholar-import" class="button secondary small">添加已下载的 PDF</button>
+            </div>
+            <p id="scholar-sources" role="status" hidden></p>
+          </section>
+          <div id="research-progress" hidden>
+            <span class="spinner"></span><span id="research-step" role="status"></span>
+            <button type="button" id="research-stop" class="button secondary small">停止</button>
+          </div>
+          <div class="research-status">
+            <span id="research-notice" aria-live="polite"></span>
+            <span id="research-usage" hidden></span>
+            <button type="button" id="research-reveal" hidden></button>
+          </div>
+          <div id="research-selection-tools" hidden>
+            <label><input type="checkbox" id="research-select-all">全选</label>
+            <span id="research-count"></span>
+            <button id="research-issues" class="button subtle small" aria-pressed="false" hidden>只看需处理</button>
+            <button id="research-remove" class="button subtle small">移出列表</button>
+          </div>
+          <div id="research-list"></div>
+          <p class="research-note">列表仅在本次登录期间保留。需要长期保存时，请导出 Excel。</p>
+        </section>
+        <section id="skills-page" class="library-page" hidden>
+          <div class="library-title">
+            <h1>技能</h1>
+            <button id="new-skill" class="button solid"><span data-icon="plus"></span>新建技能</button>
+          </div>
+          <p class="lead">用 / 调用可复用指令。项目中的同名技能优先。</p>
+          <div class="library-filter">
+            <div id="skill-filters" class="segmented-control">
+              <button class="segmented-option" data-filter="all" aria-checked="true">全部</button>
+              <button class="segmented-option" data-filter="project">项目</button>
+              <button class="segmented-option" data-filter="user">个人</button>
+            </div>
+            <input type="search" id="find-skill" placeholder="搜索技能" aria-label="搜索技能">
+          </div>
+          <div id="skill-list"></div>
+        </section>
+        <section id="automations-page" class="library-page" hidden>
+          <div class="library-title">
+            <h1>自动化</h1>
+            <button id="new-automation" class="button solid"><span data-icon="plus"></span>新建任务</button>
+          </div>
+          <p class="lead">应用运行时按本机时间执行。每次运行都会开启独立对话，并按账户用量计费。</p>
+          <h2>计划任务</h2>
+          <div id="job-list"></div>
+          <h2>待审查 <span class="count" id="queue-count"></span></h2>
+          <div id="queue-list"></div>
+        </section>
+      </div>
+    </section>
+  </div>
+  <div id="float-menu" class="float-menu" role="menu" hidden></div>
+  <dialog id="paper-preview" aria-labelledby="paper-preview-title">
+    <header>
+      <h2 id="paper-preview-title"></h2>
+      <button type="button" class="tool" id="paper-preview-close" data-icon="close" aria-label="关闭"></button>
+    </header>
+    <div id="paper-preview-meta"></div>
+    <pre id="paper-preview-text" tabindex="0"></pre>
+    <footer>
+      <button type="button" id="paper-preview-reveal" class="button secondary small">显示原文件</button>
+      <button type="button" id="paper-preview-prev" class="button secondary small">上一页</button>
+      <button type="button" id="paper-preview-next" class="button secondary small">下一页</button>
+    </footer>
+  </dialog>
+  <dialog id="legacy-dialog" aria-labelledby="legacy-title" aria-describedby="legacy-intro">
+    <header><span data-icon="archive"></span><h2 id="legacy-title">导入旧版对话</h2></header>
+    <p id="legacy-intro">0.3.x 没有记录登录账号。请只勾选属于以下账号的对话，其他记录会保留在本机。</p>
+    <div class="legacy-owner"><span data-icon="user"></span><strong id="legacy-email"></strong></div>
+    <div id="legacy-groups"></div>
+    <p id="legacy-problems" role="status" hidden></p>
+    <footer><span id="legacy-selection" aria-live="polite"></span>
+      <button type="button" id="legacy-later" class="button secondary">稍后再说</button>
+      <button type="button" id="legacy-confirm" class="button primary" disabled>确认并导入</button>
+    </footer>
+  </dialog>
+
+  <dialog id="input-dialog" aria-labelledby="dialog-title">
+    <form method="dialog">
+      <h3 id="dialog-title"></h3><p id="dialog-detail"></p>
+      <textarea id="dialog-text" rows="3" hidden></textarea>
+      <div class="dialog-actions"><button value="cancel" formnovalidate class="button secondary small">取消</button><button id="dialog-ok" value="ok" class="button primary small">确认</button></div>
+    </form>
+  </dialog>
+
+
+  <dialog id="skill-dialog" class="edit-dialog" aria-labelledby="skill-dialog-title">
+    <form id="skill-form">
+      <h2 id="skill-dialog-title">新建技能</h2>
+      <label>名称<input id="skill-name" required maxlength="64" placeholder="release-notes"></label>
+      <label>存放位置<select id="skill-scope"><option value="user">个人技能</option><option value="project">当前项目</option></select></label>
+      <label>说明<input id="skill-description" maxlength="300" placeholder="简要说明适用于什么任务"></label>
+      <label>指令<textarea rows="5" id="skill-body" maxlength="32000" required></textarea></label>
+      <div class="form-error" role="alert"></div>
+      <div class="dialog-actions"><button class="button secondary" type="button" data-cancel>取消</button>
+        <button class="button solid" type="submit" id="save-skill">创建 SKILL.md</button></div>
+    </form>
+  </dialog>
+  <dialog id="automation-dialog" class="edit-dialog" aria-labelledby="automation-title">
+    <form id="automation-form">
+      <h2 id="automation-title">新建任务</h2>
+      <label>任务名称<input id="automation-name" required maxlength="80" placeholder="每日变更摘要"></label>
+      <label>目标项目<select id="automation-project"></select></label>
+      <div class="schedule-picker">
+        <label>执行频率<select id="automation-frequency">
+          <option value="once">仅一次</option><option value="hourly">每小时</option>
+          <option value="daily" selected>每天</option><option value="weekly">每周</option>
+        </select></label>
+        <label>首次执行时间<input id="automation-at" type="datetime-local" required></label>
+      </div>
+      <label>任务提示词<textarea id="automation-prompt" rows="5" maxlength="16000" required placeholder="描述要执行的任务和希望得到的结果"></textarea></label>
+      <p class="settings-desc">仅在桌面端运行时按计划执行。高危操作仍需审批。</p>
+      <div class="form-error" role="alert"></div>
+      <div class="dialog-actions"><button class="button secondary" type="button" data-cancel>取消</button>
+        <button class="button solid" type="submit" id="save-automation">创建任务</button></div>
+    </form>
+  </dialog>
+
+  <div class="modal-backdrop" id="settings-backdrop" hidden>
+    <div class="modal-dialog settings-dialog" id="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+
+      <nav class="settings-tabs" aria-label="设置分类">
+        <h2 id="settings-title">设置</h2>
+        <button data-settings-tab="general"><span data-icon="gear"></span>常规</button>
+        <button data-settings-tab="appearance"><span data-icon="sun"></span>外观</button>
+        <button data-settings-tab="models"><span data-icon="shield"></span>模型与权限</button>
+        <button data-settings-tab="git"><span data-icon="branch"></span>Git 与工作区</button>
+        <button data-settings-tab="account"><span data-icon="user"></span>账户与更新</button>
+      </nav>
+      <div class="settings-main">
+        <header class="modal-header">
+          <h2 id="settings-page-title">常规</h2>
+          <button type="button" class="modal-close" id="settings-close" aria-label="关闭设置">×</button>
+        </header>
+        <div class="modal-body">
+          <section data-settings-page="general">
+            <label class="settings-row"><span class="settings-label">语言</span>
+              <select id="pref-language"><option value="system">跟随系统</option><option value="zh-CN">简体中文</option><option value="en">English</option></select>
+            </label>
+            <label class="settings-row"><span class="settings-label">默认打开方式</span>
+              <select id="pref-defaultOpen"><option value="auto">自动检测</option><option value="vscode">VS Code</option>
+                <option value="cursor">Cursor</option><option value="terminal">系统终端</option><option value="folder" id="folder-option">访达</option></select>
+            </label>
+            <div class="settings-row">
+              <div class="settings-row-info">
+                <div class="settings-label">默认工作区</div>
+                <div class="settings-path" id="settings-workspace-root">—</div>
+              </div>
+              <div class="folder-actions">
+                <button class="button secondary small" data-folder="defaultWorkspaceRoot">更改</button>
+                <button class="button secondary small" id="settings-open-workspace-root">打开</button>
+              </div>
+            </div>
+          </section>
+          <section data-settings-page="appearance" hidden>
+        <div class="settings-row">
+          <div class="settings-row-info">
+            <div class="settings-label">外观主题</div>
+            <div class="settings-desc">切换浅色、深色或跟随系统设置</div>
+          </div>
+          <div class="segmented-control" id="theme-segmented" role="radiogroup" aria-label="外观主题">
+            <button type="button" class="segmented-option" data-theme-value="system" role="radio" aria-checked="true">跟随系统</button>
+            <button type="button" class="segmented-option" data-theme-value="light" role="radio" aria-checked="false">浅色</button>
+            <button type="button" class="segmented-option" data-theme-value="dark" role="radio" aria-checked="false">深色</button>
+          </div>
+        </div>
+
+
+            <label class="settings-row"><span class="settings-label">对话字体大小</span>
+              <select id="pref-fontSize"></select></label>
+            <label class="settings-row"><span class="settings-label">紧凑模式</span>
+              <input type="checkbox" role="switch" class="switch" id="pref-compact"></label>
+            <div class="type-preview">
+              <span class="sample-bubble">请总结本次变更</span>
+              <span><img src="logo.svg" alt="">已整理好变更说明，可以开始审查。</span>
+            </div>
+          </section>
+          <section data-settings-page="models" hidden>
+            <label class="settings-row"><span class="settings-label">默认模型</span><select id="pref-model"></select></label>
+            <label class="settings-row"><span class="settings-label">默认推理档位</span><select id="pref-effort"></select></label>
+            <label class="settings-row"><span class="settings-label">新对话的审批策略</span>
+              <select id="pref-permissionMode"><option value="auto">仅高危审批（默认）</option>
+                <option value="ask">每次改文件均审批</option><option value="full">全自动放行</option></select></label>
+            <div class="settings-row settings-row-stack">
+              <div class="settings-label">命令白名单</div>
+              <p class="settings-desc">仅匹配完整的只读命令。涉及高危操作、联网或越界的请求仍需审批。</p>
+              <div id="pref-allowCommands" class="command-options"></div>
+            </div>
+            <div class="settings-row settings-row-stack">
+              <label class="settings-label" for="pref-riskCommands">额外高危规则</label>
+              <p class="settings-desc">每行一个命令片段。删除、越界、提权及推送等内置规则始终优先。</p>
+              <textarea id="pref-riskCommands" rows="2" placeholder="git reset"></textarea>
+            </div>
+          </section>
+          <section data-settings-page="git" hidden>
+            <div class="settings-row">
+              <div class="settings-row-info"><div class="settings-label">Worktree 存放目录</div>
+                <div class="settings-path" id="settings-worktree-root"></div></div>
+              <div class="folder-actions"><button class="button secondary small" data-folder="worktreeRoot">更改</button>
+                <button class="button secondary small" id="open-worktree-root">打开</button></div>
+            </div>
+            <label class="settings-row"><span class="settings-row-info">
+              <span class="settings-label">自动清理已合并的 Worktree</span>
+              <span class="settings-desc">仅清理已读、空闲且无本地改动的隔离目录。保留分支和对话记录。</span></span>
+              <input type="checkbox" role="switch" class="switch" id="pref-cleanupMerged"></label>
+            <label class="settings-row"><span class="settings-row-info"><span class="settings-label">非 Git 目录快照保留份数</span>
+              <span class="settings-desc">每个工作目录保留最近 1 至 50 份快照。</span></span>
+              <input id="pref-snapshots" type="number" min="1" max="50" step="1"></label>
+          </section>
+          <section data-settings-page="account" hidden>
+            <div class="settings-row">
+              <div class="settings-row-info"><div class="settings-label" id="settings-email"></div>
+                <div class="settings-desc" id="settings-plan"></div><div class="settings-desc" id="settings-quota"></div></div>
+              <button id="settings-billing" class="button secondary small">余额与用量</button>
+            </div>
+        <div class="settings-row settings-row-stack" id="settings-update-section">
+          <div class="settings-row-head">
+            <div class="settings-row-info">
+              <div class="settings-label">当前版本</div>
+              <div class="settings-desc" id="settings-version">SynthOS Desktop</div>
+            </div>
+            <button type="button" class="button secondary small" id="update-check-btn">检查更新</button>
+          </div>
+          <div class="update-status-area" id="update-status-area" hidden>
+            <div class="update-progress-track" id="update-progress-track" hidden>
+              <div class="update-progress-fill" id="update-progress-fill"></div>
+            </div>
+            <div class="update-status-row">
+              <span class="update-status-text" id="update-status-text"></span>
+              <div class="update-status-actions">
+                <button type="button" class="button primary small" id="update-download-btn" hidden>下载更新</button>
+                <button type="button" class="button subtle small" id="update-cancel-btn" hidden>取消</button>
+                <button type="button" class="button primary small" id="update-install-btn" hidden>打开安装包</button>
+                <button type="button" class="button secondary small" id="update-retry-btn" hidden>重试</button>
+              </div>
+            </div>
+            <div class="update-mac-hint" id="update-mac-hint" hidden>请将 SynthOS 拖入“应用程序”覆盖更新</div>
+          </div>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row-info">
+            <div class="settings-label">旧版对话</div>
+            <div class="settings-desc" id="legacy-description">检查本机 0.3.x 的历史对话</div>
+          </div>
+          <button type="button" class="button secondary small" id="legacy-scan" aria-haspopup="dialog">重新扫描</button>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-info">
+            <div class="settings-label">网页版</div>
+            <div class="settings-desc">在浏览器中管理账户与云端对话</div>
+          </div>
+          <button type="button" class="button link-button" id="settings-open-website">访问 SynthOS 网页版 ↗</button>
+        </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="app-toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript>请启用 JavaScript 使用 SynthOS。</noscript>
+</body>
+</html>

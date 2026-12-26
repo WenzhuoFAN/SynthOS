@@ -1,0 +1,14 @@
+[
+  {
+    "id": "codex",
+    "name": "Codex (CLI + VS Code 扩展)",
+    "cli": "codex",
+    "vscodeExtension": "openai.chatgpt",
+    "configFiles": [
+      {"path": "~/.codex/config.toml", "format": "toml", "writer": "codex_toml"}
+    ],
+    "envVar": "SYNTHOS_API_KEY",
+    "docsUrl": "https://developers.openai.com/codex/",
+    "installHint": "npm i -g @openai/codex；在 VS Code 扩展市场搜索“Codex”。"
+  }
+]

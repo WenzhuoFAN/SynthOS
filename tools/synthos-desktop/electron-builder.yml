@@ -1,0 +1,63 @@
+appId: com.synthos.desktop
+productName: SynthOS
+afterPack: scripts/verify-mac-icon.cjs
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - src/**
+  - package.json
+
+asarUnpack:
+  - node_modules/pdfjs-dist/**
+
+artifactName: SynthOS-${version}-${os}-${arch}.${ext}
+
+mac:
+  icon: build/icon-mac.png
+  category: public.app-category.productivity
+  # Ad-hoc signature until a Developer ID certificate is available (override with CSC_* env vars).
+  identity: "-"
+  # Notarized builds need hardenedRuntime: true plus a Developer ID; ad-hoc builds must keep it off.
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extraResources:
+    - from: resources/codex/aarch64-apple-darwin
+      to: codex/aarch64-apple-darwin
+    - from: resources/codex/LICENSE
+      to: codex/LICENSE
+    - from: resources/codex/NOTICE
+      to: codex/NOTICE
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+
+win:
+  icon: build/icon.ico
+  signAndEditExecutable: true
+  extraResources:
+    - from: resources/codex/x86_64-pc-windows-msvc
+      to: codex/x86_64-pc-windows-msvc
+    - from: resources/codex/LICENSE
+      to: codex/LICENSE
+    - from: resources/codex/NOTICE
+      to: codex/NOTICE
+    - from: build/icon.ico
+      to: icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true

@@ -1,0 +1,27 @@
+{
+  "name": "synthos-desktop",
+  "productName": "SynthOS",
+  "version": "0.4.6",
+  "private": true,
+  "description": "SynthOS desktop agent with local threads, Git review, skills and automations",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "test:ui": "node scripts/run-smoke.cjs && npm run test:history && npm run test:web-history",
+    "test:web-history": "node scripts/run-smoke.cjs --web-history",
+    "test:history": "node scripts/run-smoke.cjs --history",
+    "dist:mac": "electron-builder --mac --config electron-builder.yml",
+    "dist:win": "electron-builder --win --config electron-builder.yml",
+    "fetch:codex": "bash scripts/fetch-codex.sh",
+    "fetch:codex:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-codex.ps1"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

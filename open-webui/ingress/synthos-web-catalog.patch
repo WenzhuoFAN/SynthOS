@@ -1,0 +1,154 @@
+--- a/backend/open_webui/main.py
++++ b/backend/open_webui/main.py
+@@ -5,6 +5,7 @@
+ import logging
+ import mimetypes
+ import os
++import re
+ import sys
+ import time
+ from concurrent.futures import ThreadPoolExecutor
+@@ -303,6 +304,114 @@
+ 
+ logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
+ log = logging.getLogger(__name__)
++
++
++def load_synthos_web_models():
++    configured = os.environ.get('SYNTHOS_WEB_MODELS')
++    if configured is None:
++        return ()
++    model_ids = tuple(value.strip() for value in configured.split(','))
++    non_chat_variants = {'audio', 'image', 'realtime', 'transcribe', 'tts', 'preview'}
++    if (
++        len(model_ids) < 1
++        or len(set(model_ids)) != len(model_ids)
++        or any(
++            not re.fullmatch(r'gpt-[0-9]+(?:\.[0-9]+)*(?:-[a-z][a-z0-9]*)*', model_id)
++            or non_chat_variants.intersection(model_id.split('-'))
++            for model_id in model_ids
++        )
++    ):
++        raise RuntimeError('SYNTHOS_WEB_MODELS must list at least 1 distinct, undated GPT chat model ID')
++    return model_ids
++
++
++SYNTHOS_WEB_MODELS = load_synthos_web_models()
++SYNTHOS_WEB_REASONING_LEVELS = ('low', 'medium', 'high', 'xhigh', 'max')
++SYNTHOS_WEB_AUTO_MODEL_PATTERN = re.compile(r'gpt-(\d+)(?:\.(\d+))?(?:-([a-z][a-z0-9]*))?')
++SYNTHOS_WEB_AUTO_EXCLUDED_SUFFIXES = frozenset({
++    'audio',
++    'image',
++    'realtime',
++    'transcribe',
++    'tts',
++    'preview',
++    'codex',
++    'mini',
++    'nano',
++    'pro',
++    'healthcare',
++    'law',
++    'cyber',
++    'rosalind',
++    'chat',
++    'latest',
++})
++
++
++def _is_eligible_synthos_web_model(model):
++    levels = model.get('synthos_reasoning_efforts')
++    return (
++        model.get('owned_by') == 'openai'
++        and isinstance(levels, list)
++        and bool(levels)
++        and all(level in SYNTHOS_WEB_REASONING_LEVELS for level in levels)
++    )
++
++
++def curate_synthos_web_models(models):
++    pinned_set = set(SYNTHOS_WEB_MODELS)
++    pinned_available = {}
++    auto_available = {}
++    claude_available = {}
++    presets = []
++    for model in models:
++        model_id = model.get('id')
++        if not isinstance(model_id, str):
++            continue
++        benefit = model.get('synthos_claude_benefit')
++        if isinstance(benefit, dict) and benefit.get('tier') == 'annual':
++            claude_available[model_id] = model
++            continue
++        if not _is_eligible_synthos_web_model(model):
++            continue
++        if model.get('preset'):
++            presets.append(model)
++            continue
++        if model_id in pinned_set:
++            pinned_available[model_id] = model
++            continue
++        match = SYNTHOS_WEB_AUTO_MODEL_PATTERN.fullmatch(model_id)
++        if not match:
++            continue
++        major = int(match.group(1))
++        minor = int(match.group(2) or 0)
++        suffix = match.group(3)
++        if major < 6 or suffix in SYNTHOS_WEB_AUTO_EXCLUDED_SUFFIXES:
++            continue
++        auto_available[model_id] = ((-major, -minor, model_id), model)
++    # Pinned IDs are always listed. The whole menu runs newest version first.
++    ordered = [(synthos_web_model_order(model_id), model) for model_id, model in pinned_available.items()]
++    ordered.extend(auto_available.values())
++    curated = [model for _, model in sorted(ordered, key=lambda item: item[0])]
++    # Workspace presets follow the GPT menu in catalogue order, only while their
++    # base from this user's own catalogue is listed. They bill as that base.
++    listed = {model['id'] for model in curated}
++    curated += [model for model in presets if (model.get('synthos_base') or {}).get('id') in listed]
++    return curated + list(claude_available.values())
++
++
++def synthos_web_model_order(model_id):
++    match = re.match(r'gpt-(\d+)(?:\.(\d+))?', model_id)
++    if not match:
++        return (0, 0, model_id)
++    return (-int(match.group(1)), -int(match.group(2) or 0), model_id)
++
++
++def resolve_synthos_web_defaults(group_defaults, fallback):
++    if SYNTHOS_WEB_MODELS:
++        flagship = SYNTHOS_WEB_MODELS[0]
++        return flagship, flagship
++    return ','.join(group_defaults) if group_defaults else fallback, fallback
+ 
+ 
+ async def emit_chat_list_event(metadata: dict, chat_id: str):
+@@ -951,6 +1051,8 @@
+             )
+         except Exception as exc:
+             log.debug('Agent discovery unavailable: %s', type(exc).__name__)
++    if SYNTHOS_WEB_MODELS:
++        models = curate_synthos_web_models(models)
+     return {'data': models}
+ 
+ 
+@@ -2499,6 +2601,8 @@
+         'ui.watermark',
+     )
+ 
++    default_models, fallback_default_models = resolve_synthos_web_defaults(group_defaults, config.get('ui.default_models'))
++
+     return {
+         **({'onboarding': True} if onboarding else {}),
+         'status': True,
+@@ -2602,8 +2706,8 @@
+         **(
+             {
+                 # Availability is checked by the client, against the model list it loads.
+-                'default_models': ','.join(group_defaults) if group_defaults else config.get('ui.default_models'),
+-                'fallback_default_models': config.get('ui.default_models'),
++                'default_models': default_models,
++                'fallback_default_models': fallback_default_models,
+                 'default_pinned_models': config.get('ui.default_pinned_models'),
+                 'default_prompt_suggestions': config.get('ui.prompt_suggestions'),
+                 'default_prompt_suggestions_i18n': config.get('ui.prompt_suggestions_i18n'),

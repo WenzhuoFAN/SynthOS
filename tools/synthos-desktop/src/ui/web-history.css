@@ -1,0 +1,34 @@
+#web-section { flex: none; margin-top: 17px; min-width: 0; }
+#web-section + .projects-section { margin-top: 12px; }
+#web { justify-content: space-between; }
+#web span, .web-row time { color: var(--faint); font-size: 11px; font-weight: 400; white-space: nowrap; }
+#web:hover span { color: var(--text); }
+#web-refresh .glyph { width: 14px; }
+:is(#web-side-status, #web-pending):not(:empty) { margin: 5px 11px; font-size: 12px; color: var(--muted); }
+.sync-note { margin: 12px auto 0; max-width: 270px; text-align: center; }
+#login-button[hidden] + .sync-note { display: none; }
+.web-row.button { display: flex; width: 100%; gap: 10px; justify-content: flex-start; font-weight: 450; min-height: 44px; font-size: 14px; padding: 9px 12px; border-radius: 9px; }
+.web-row.button .glyph { color: var(--muted); width: 16px; }
+.web-row:hover, .web-row[aria-current] { background: var(--surface-hover); }
+#web-recent .web-row { font-size: 13px; min-height: 31px; padding: 4px 11px; color: var(--muted); gap: 6px; }
+#web-recent .web-row:is(:hover,[aria-current]) { color: var(--text); }
+#web-recent .glyph { width: 13px; }
+#web-page { max-width: 760px; }
+#web-list .web-row + .web-row { border-top: 1px solid var(--line); }
+#web-list time { font-size: 12px; }
+#web-page .segmented-control { flex: none; }
+#web-page .segmented-option { white-space: nowrap; }
+#web-page .segmented-option[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / 12%); }
+#web-page:has(#web-detail:not([hidden])) { margin-top: 8px; }
+.web-detail-tools { position: sticky; top: 0; z-index: 1; background: var(--background); padding: 10px 0; display: flex; align-items: center; justify-content: space-between; }
+.web-detail-tools .glyph { width: 14px; }
+#web-title { margin: 18px 0 28px; font-size: 23px; line-height: 1.4; overflow-wrap: anywhere; font-weight: 580; }
+#web-messages { display: flex; flex-direction: column; gap: 24px; margin-top: 18px; user-select: text; }
+#web-messages :is(.agent-text, .user-bubble) { font-size: var(--message); }
+#web-messages .agent-text { min-width: 0; }
+#web-status:not(:empty), .web-hint { color: var(--muted); line-height: 1.5; font-size: 12px; margin-block: 6px; display: block; }
+#web-earlier, #web-more { margin: 14px auto; display: flex; }
+@media (max-height: 700px) {
+  #web-section { margin-top: 8px; }
+  #web-recent .web-row:nth-child(n+3) { display: none; }
+}

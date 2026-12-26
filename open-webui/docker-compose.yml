@@ -1,0 +1,108 @@
+name: synthos-source-web
+
+services:
+  open-webui:
+    image: synthos-source-web:ingress
+    build: ./ingress
+    pull_policy: never
+    ports:
+      - "127.0.0.1:3000:8080"
+    volumes:
+      - ./data:/app/backend/data
+      - ./billing:/app/local-webui/billing:ro
+    command: ["bash", "start.sh", "--no-proxy-headers", "--workers", "1", "--ws-per-message-deflate", "true"]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - path: ./named-tunnel.env
+        required: false
+    environment:
+      WEBUI_AUTH: "True"
+      ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      ENABLE_SIGNUP: "False"
+      DEFAULT_USER_ROLE: "pending"
+      USER_PERMISSIONS_CHAT_CONTROLS: "False"
+      ENABLE_WEB_SEARCH: "True"
+      WEB_SEARCH_ENGINE: duckduckgo
+      DDGS_BACKEND: auto
+      WEB_SEARCH_CONCURRENT_REQUESTS: "3"
+      WEB_LOADER_CONCURRENT_REQUESTS: "4"
+      WEB_LOADER_TIMEOUT: "20"
+      DEFAULT_MODEL_METADATA: '{"defaultFeatureIds":["web_search"]}'
+      # Cap native tool-call rounds per answer; each round resends the whole chat.
+      CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS: "3"
+      # Cap glibc per-thread malloc arenas to curb RSS fragmentation on multi-core VMs.
+      MALLOC_ARENA_MAX: "2"
+      FORWARDED_ALLOW_IPS: "127.0.0.1"
+      WEBUI_SECRET_KEY_FILE: /app/backend/data/.webui_secret_key
+      SYNTHOS_WEBUI_TOKEN_FILE: /run/secrets/synthos-webui-token
+      SYNTHOS_WEB_MODELS: "gpt-6.2-sol,gpt-6.2-astra,gpt-6.1-terra,gpt-6-luna"
+      # Writes chat titles and follow-up suggestions instead of the chat's own model. Trial accounts keep theirs.
+      SYNTHOS_TASK_MODEL: "gpt-6-luna"
+      WEBUI_ADMIN_EMAIL: "${OPEN_WEBUI_BOOTSTRAP_EMAIL:-}"
+      WEBUI_ADMIN_PASSWORD: "${OPEN_WEBUI_BOOTSTRAP_PASSWORD:-}"
+    secrets:
+      - synthos-webui-token
+
+  key-router:
+    image: synthos-source-router:local
+    build: ../key-router
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    networks:
+      - default
+      - sub2api_gateway
+    env_file:
+      - path: ./claude.env
+        required: false
+    environment:
+      SUB2API_BASE_URL: "http://sub2api:8080"
+      SUB2API_DB_HOST: "sub2api-postgres"
+      CLAUDE_MODEL_PREFIXES: "${CLAUDE_MODEL_PREFIXES:-claude-}"
+      ANNUAL_CLAUDE_MONTHLY_LIMIT: "${ANNUAL_CLAUDE_MONTHLY_LIMIT:-200}"
+      ANNUAL_CLAUDE_5H_LIMIT: "${ANNUAL_CLAUDE_5H_LIMIT:-6}"
+      CLAUDE_UPSTREAM_MAX_CONCURRENCY: "${CLAUDE_UPSTREAM_MAX_CONCURRENCY:-1}"
+      CLAUDE_QUEUE_TIMEOUT_MS: "${CLAUDE_QUEUE_TIMEOUT_MS:-15000}"
+      CLAUDE_MAX_HISTORY_MESSAGES: "${CLAUDE_MAX_HISTORY_MESSAGES:-8}"
+      CLAUDE_MAX_CONTEXT_TOKENS: "${CLAUDE_MAX_CONTEXT_TOKENS:-12000}"
+      CLAUDE_CIRCUIT_BREAKER_TTL_SECONDS: "${CLAUDE_CIRCUIT_BREAKER_TTL_SECONDS:-900}"
+      CLAUDE_FALLBACK_MODEL: "${CLAUDE_FALLBACK_MODEL:-gpt-6.2-sol}"
+    secrets:
+      - sub2api-admin-key
+      - webui-router-token
+      - router-db-password
+      - synthos-webui-token
+      - synthos-admin-token
+      - synthos-db-password
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=6)"]
+      interval: 10s
+      timeout: 7s
+      retries: 4
+      start_period: 15s
+
+networks:
+  sub2api_gateway:
+    name: synthos-source-gateway_sub2api-network
+    external: true
+
+secrets:
+  sub2api-admin-key:
+    file: ../key-router/secrets/sub2api-admin-key
+  webui-router-token:
+    file: ../key-router/secrets/webui-router-token
+  router-db-password:
+    file: ../key-router/secrets/router-db-password
+  synthos-webui-token:
+    file: ../key-router/secrets/synthos-webui-token
+  synthos-admin-token:
+    file: ../key-router/secrets/synthos-admin-token
+  synthos-db-password:
+    file: ../key-router/secrets/synthos-db-password

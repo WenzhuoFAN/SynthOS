@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+'use strict';
+const readline = require('node:readline');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+
+const send = message => process.stdout.write(JSON.stringify(message) + '\n');
+const notify = (method, params) => send({ method, params });
+const threadId = 'thread-1';
+let turnId = 'turn-1';
+let workspace;
+let turnCount = 0;
+let initialized = false;
+const spawnedChildren = [];
+function finish(status, error) {
+  notify('turn/completed', { threadId, turn: { id: turnId, status, error } });
+}
+
+readline.createInterface({ input: process.stdin }).on('line', line => {
+  const msg = JSON.parse(line);
+  const reply = result => send({ id: msg.id, result });
+  switch (msg.method) {
+    case 'initialize':
+      reply({ userAgent: 'fake-app-server', clientVersion: msg.params.clientInfo.version });
+      break;
+    case 'initialized':
+      initialized = true;
+      break;
+    case 'thread/resume':
+    case 'thread/start':
+      if (!initialized) throw new Error('Missing initialized notification');
+      workspace = msg.params.cwd;
+      reply({ thread: { id: threadId } });
+      break;
+    case 'test/spawnChild': {
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 10000)'], {
+        stdio: 'ignore', windowsHide: true
+      });
+      spawnedChildren.push(child);
+      reply({ pid: process.pid, childPid: child.pid });
+      break;
+    }
+    case 'test/ping':
+      reply({ text: msg.params.text, pid: process.pid, secret: process.env.OPENAI_API_KEY || null });
+      const bytes = Buffer.from(JSON.stringify({ method: 'test/notification', params: { text: '你好' } }) + '\n');
+      const split = bytes.indexOf(Buffer.from('你')) + 1;
+      process.stdout.write(bytes.subarray(0, split));
+      setTimeout(() => {
+        process.stdout.write(bytes.subarray(split));
+        send({ id: 'server-1', method: 'test/request', params: { value: 42 } });
+      }, 10);
+      break;
+    case 'turn/start':
+      turnId = 'turn-' + (++turnCount);
+      reply({ turn: { id: turnId, status: 'inProgress' } });
+      notify('turn/started', { threadId, turn: { id: turnId, status: 'inProgress' } });
+      if (msg.params.input[0].text === 'output') {
+        for (const id of ['streamed', 'aggregate']) {
+          const item = { id, type: 'commandExecution', command: 'git status', cwd: workspace, status: 'inProgress' };
+          notify('item/started', { threadId, turnId, item });
+          if (id === 'streamed') notify('item/commandExecution/outputDelta', { threadId, turnId, itemId: id, delta: 'output\n' });
+          notify('item/completed', { threadId, turnId, item: { ...item, status: 'completed', exitCode: 0, aggregatedOutput: 'output\n' } });
+        }
+        finish('completed');
+      } else if (msg.params.input[0].text === 'error') {
+        setTimeout(() => {
+          const error = { message: '403', codexErrorInfo: { httpConnectionFailed: { httpStatusCode: 403 } } };
+          notify('error', { threadId, turnId, error, willRetry: false });
+          finish('failed', error);
+        }, 40);
+      } else if (msg.params.input[0].text === 'file') {
+        notify('item/started', { threadId, turnId, item: { id: 'file-1', type: 'fileChange', status: 'inProgress',
+          changes: [{ path: path.join(workspace, 'example.txt'), kind: { type: 'update' }, diff: '-before\n+after' }] } });
+        send({ id: 'file-approval', method: 'item/fileChange/requestApproval', params: {
+          threadId, turnId, itemId: 'file-1', grantRoot: null, reason: null
+        } });
+      } else {
+        fs.writeFileSync(path.join(workspace, 'example.txt'), 'after');
+        notify('item/started', { threadId, turnId, item: { id: 'command-1', type: 'commandExecution',
+          command: 'rm -rf x', cwd: workspace, status: 'inProgress' } });
+        send({ id: 77, method: 'item/commandExecution/requestApproval', params: {
+          threadId, turnId, itemId: 'command-1', command: 'rm -rf x', cwd: workspace
+        } });
+      }
+      break;
+    case 'turn/interrupt':
+      reply({});
+      finish('interrupted');
+      break;
+    default:
+      if (msg.id === 'server-1') notify('test/response', msg.result);
+      if (msg.id === 'file-approval') {
+        notify('serverRequest/resolved', { threadId, requestId: msg.id });
+        if (msg.result.decision !== 'decline') throw new Error('Expected file approval decline');
+        finish('completed');
+      }
+      if (msg.id === 77) {
+        notify('serverRequest/resolved', { threadId, requestId: 77 });
+        if (msg.result.decision === 'cancel') break;
+        fs.writeFileSync(path.join(workspace, 'decision.txt'), msg.result.decision);
+        notify('item/agentMessage/delta', { threadId, turnId, itemId: 'agent-1', delta: '完成' });
+        notify('item/completed', { threadId, turnId, item: { id: 'agent-1', type: 'agentMessage', text: '完成' } });
+        const total = { inputTokens: 5, outputTokens: 2, cachedInputTokens: 3, reasoningOutputTokens: 1 };
+        notify('thread/tokenUsage/updated', { threadId, turnId, tokenUsage: { total, last: total } });
+        finish('completed');
+      }
+  }
+});
